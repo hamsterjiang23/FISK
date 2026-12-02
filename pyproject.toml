@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fisk-grpo"
+version = "0.1.0"
+description = "Fixed-curvature cumulative projection for supervised injection and GRPO"
+requires-python = ">=3.11,<3.13"
+dependencies = ["numpy>=2", "pyarrow>=19", "PyYAML>=6", "safetensors>=0.5"]
+
+[project.optional-dependencies]
+training = [
+    "verl[fsdp,vllm] @ git+https://github.com/verl-project/verl.git@769b3e600203af5257caad7b7cdb4588b75e4e2e",
+    "torch==2.14.0",
+    "transformers==5.18.0",
+    "vllm==0.34.0",
+    "ray[default]>=2.41",
+    "accelerate",
+]
+
+[project.scripts]
+fisk = "fisk.cli:main"
+
+[dependency-groups]
+dev = ["ruff", "basedpyright"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fisk"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.basedpyright]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+include = ["src/fisk"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]

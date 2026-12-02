@@ -1,0 +1,46 @@
+# Unvalidated template. Supply local model/data/artifact paths and explicit GPU counts.
+model: ""
+train_data: "data/api.jsonl"
+curvature: "artifacts/old-curvature"
+output: "outputs/fisk-grpo"
+actor_gpus: 0
+rollout_gpus: 0
+mode: grpo
+objective: ce
+calibration_data: "data/api.jsonl"
+test_data: "data/api.jsonl"
+old_calibration_data: ""
+old_test_data: ""
+resume: ""
+seed: 42
+rounds: 100
+prompt_batch_size: 16
+generations: 8
+max_length: 2048
+max_new_tokens: 64
+buffer_batch_size: 16
+injection_steps: 1
+grpo_epochs: 1
+grpo_mini_batch_size: 32
+sft_lr: 0.00001
+grpo_lr: 0.000001
+weight_decay: 0.0
+clip_grad: 1.0
+clip_ratio: 0.2
+sampling_temperature: 1.0
+checkpoint_every: 25
+evaluate_every: 25
+rollout_memory_fraction: 0.8
+projection:
+  mode: fisher
+  budget: 0.001
+  absolute_tolerance: 0.0000000001
+  relative_tolerance: 0.000001
+  max_iterations: 100
+teacher:
+  source: offline
+  model: ""
+  cache: ""
+  gpus: 1
+  top_k: 64
+  temperature: 1.0

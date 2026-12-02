@@ -60,6 +60,32 @@ $$
 
 只要 $0<\varepsilon<D_K(\infty)$，就存在唯一有限正根。零预算投影要单独取极限，只归零**正曲率且保留**的格；没有保留的方向不会突然受到保护。
 
+### 从完整投影算子推到小坐标公式
+
+按列向量化，记 $Q=U_A\otimes U_S$，$\Lambda=\operatorname{diag}(a_j)\otimes\operatorname{diag}(s_i)$。则 $Q^\top Q=I$，截断层曲率为 $F_K=Q\Lambda Q^\top$。将候选向量 $v$ 分成 $QQ^\top v$ 与 $(I-QQ^\top)v$：后一部分的截断曲率为零，保持不变；前一部分每个坐标乘 $\lambda/(m+\lambda)$。因此对 $\lambda>0$，
+
+$$
+\lambda(F_K+\lambda I)^{-1}
+=(I-QQ^\top)+Q\lambda(\Lambda+\lambda I)^{-1}Q^\top
+=I-Q\Lambda(\Lambda+\lambda I)^{-1}Q^\top.
+$$
+
+再用 $Q^\top\operatorname{vec}(V)=\operatorname{vec}(U_S^\top VU_A)$，即可逐项还原第 5.5 节的矩阵公式。被缩小分量与其余分量正交，故范数不增；若没有非零正曲率分量，就不会严格缩小。
+
+若输入、输出维度分别为 $d_{\rm in},d_{\rm out}$，仅保存截断轴与谱需要 $O(k(d_{\rm in}+d_{\rm out}))$ 个数；但本方案仍需表示全尺寸候选更新。计算 $U_S^\top VU_A$ 与旋回修正还涉及全尺寸矩阵乘法，不能说整次投影只花一次 $k\times k$ 减法的成本。获得因子与特征轴的代价也必须另计。曲率截断不要求权重更新使用 LoRA。
+
+### 全局二分为什么只有一个正根？
+
+对每个正曲率 $m$，
+
+$$
+\frac{d}{d\lambda}\left(\frac{\lambda}{m+\lambda}\right)^2
+=\frac{2m\lambda}{(m+\lambda)^3},\qquad
+D_K'(\lambda)=\sum_{l,i,j}\frac{m_{l,ij}^2\lambda C_{l,ij}^2}{(m_{l,ij}+\lambda)^3}.
+$$
+
+当候选超预算且 $\varepsilon>0$ 时，至少一项 $mC^2>0$，所以导数为正，配合两端极限得到唯一正根。已可行直接接受；零预算单独处理，不能要求存在正根。有限次二分得到容差内解，返回可行端点可保证截断预算内可行。这里自动求的是乘子 $\lambda$，预算 $\varepsilon$、截断阶数 $k$、求根容差等仍需指定，不称为“零超参”。
+
 ## 5.6 泄漏上界保护什么，不保护什么？
 
 将各因子特征值从大到小排列。只保留前 $k$ 行和前 $k$ 列的交叉区。被漏的格只有两种：行号超过 $k$，或列号超过 $k$（可以同时超过）。前一种的收费系数至多 $s_{k+1}a_1$，后一种至多 $s_1 a_{k+1}$。于是所有遗漏系数的最大值是 $m_{\rm tail}=\max(s_{k+1}a_1,s_1 a_{k+1})$；若某侧无尾项，就令其下一特征值为零。
@@ -80,4 +106,29 @@ $$
 
 **验算。** 截断尺子看不见这一格，故仍为 1；完整分块价钱是 $3\times1^2/2=3/2$。这也解释了为什么要有独立的旧任务测量。
 
-背景阅读：Martens 与 Grosse，*Optimizing Neural Networks with Kronecker-factored Approximate Curvature*，ICML 2015，PMLR 37:2408–2417。原论文的因子近似与本章额外施加的前 $k$ 个特征方向截断不是一回事。
+### 与上传稿的尾项之和上界对照
+
+令 $A_{\rm tail}=A-A_k$、$S_{\rm tail}=S-S_k$，则
+
+$$
+A\otimes S-A_k\otimes S_k
+=A\otimes S_{\rm tail}+A_{\rm tail}\otimes S_k
+\preceq(a_1s_{k+1}+a_{k+1}s_1)I.
+$$
+
+左右乘更新向量后，多层相加，得到上传稿式（24）的上界：完整 K-FAC 账单至多为 $\varepsilon+\frac12\sum_l(a_{l,1}s_{l,k+1}+a_{l,k+1}s_{l,1})\|V_l\|_F^2$。前面按遗漏特征格直接取最大值，得到的是更紧的 $\max(a_1s_{k+1},a_{k+1}s_1)$ 界。两者均只界定同一套因子的截断误差，不界定真实 KL。
+
+## 5.7 全参数候选更新：其余参数怎样纳入账单？
+
+矩阵公式只覆盖选定线性权重。本版对其余可训练参数使用固定对角 Fisher 块：$\widehat f_q\ge0$ 来自同一旧前缀分布、同一锚点与计量单位下的原始 score 平方均值。共享参数只出现一次；若使用零阈值，记录它，因为它也改变了实际保护的近似矩阵。主方案不把 Embedding、归一化参数等默认视为不会影响旧输出。`[opinion]`
+
+对角坐标的累计候选为 $v_q$，接受值为 $x_q(\lambda)=\lambda v_q/(\widehat f_q+\lambda)$。将它与第 5.5 节的 K-FAC 坐标合并：`[opinion]`
+
+$$
+\widehat D_0(\lambda)=D_K(\lambda)
++\frac12\sum_q\widehat f_q\left(\frac{\lambda}{\widehat f_q+\lambda}\right)^2v_q^2.
+$$
+
+所有块共用同一个 $\lambda$ 和总预算，不能给对角块另领一份额度。正曲率项具有与第 5.5 节相同的单调性；零预算将正曲率坐标归零、零曲率坐标原样保留。加入对角块不修复 K-FAC 丢弃的层间耦合，也不把截断预算变成真实 KL 保证。全参数对角统计和存储有额外成本，需实测。`[opinion]`
+
+背景阅读：[Martens 与 Grosse，*Optimizing Neural Networks with Kronecker-factored Approximate Curvature*](https://proceedings.mlr.press/v37/martens15.html)，ICML 2015，PMLR 37:2408–2417。原论文的因子近似与本章额外施加的前 $k$ 个特征方向截断不是一回事。`[verified: 原论文摘要]`
